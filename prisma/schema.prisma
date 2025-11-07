@@ -1,0 +1,196 @@
+// Prisma schema for STUDYing Tech Chat App
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 学習レベル列挙型
+enum LearningLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+// チャンネル種別列挙型
+enum ChannelType {
+  PUBLIC
+  PRIVATE
+  DM
+  STUDY_ROOM
+}
+
+// メッセージ種別列挙型
+enum MessageType {
+  TEXT
+  CODE
+  FILE
+  IMAGE
+  SYSTEM
+}
+
+// メンバー権限列挙型
+enum MemberRole {
+  ADMIN
+  MODERATOR
+  MEMBER
+}
+
+// タグカテゴリ列挙型
+enum TagCategory {
+  TECHNOLOGY
+  QUESTION
+  LEVEL
+  GENERAL
+}
+
+// ユーザー
+model User {
+  id           String        @id @default(cuid())
+  name         String
+  email        String        @unique
+  password     String        // パスワードハッシュ
+  image        String?
+  learningLevel LearningLevel
+  techStack    String[]      // PostgreSQL配列型
+  githubUrl    String?
+  bio          String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  // リレーション
+  channelMembers  ChannelMember[]
+  sentMessages    Message[]       @relation("MessageSender")
+  messageTags     MessageTag[]
+  messageReactions MessageReaction[]
+
+  @@map("users")
+}
+
+// チャンネル
+model Channel {
+  id            String         @id @default(cuid())
+  name          String         @unique
+  description   String?
+  type          ChannelType    @default(PUBLIC)
+  category      String?
+  learningLevel LearningLevel?
+  isQuestionOnly Boolean       @default(false)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  // リレーション
+  members      ChannelMember[]
+  messages     Message[]
+
+  @@map("channels")
+}
+
+// チャンネルメンバー
+model ChannelMember {
+  id        String     @id @default(cuid())
+  role      MemberRole @default(MEMBER)
+  joinedAt  DateTime   @default(now())
+  userId    String
+  channelId String
+
+  // リレーション
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel   Channel    @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, channelId])
+  @@map("channel_members")
+}
+
+// メッセージ
+model Message {
+  id           String      @id @default(cuid())
+  content      String
+  type         MessageType @default(TEXT)
+  codeLanguage String?     // コードの場合の言語
+  isCodeSnippet Boolean    @default(false)
+  fileUrl      String?     // ファイル・画像URL
+  fileName     String?
+  fileSize     Int?        // bytes
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  senderId     String
+  channelId    String
+  parentId     String?     // 返信先メッセージ
+
+  // リレーション
+  sender      User              @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  channel     Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  parent      Message?          @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Message[]         @relation("MessageReplies")
+  tags        MessageTag[]
+  reactions   MessageReaction[]
+
+  @@map("messages")
+}
+
+// タグ
+model Tag {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  color       String?
+  category    TagCategory @default(GENERAL)
+  description String?
+  createdAt   DateTime    @default(now())
+
+  // リレーション
+  messageTags MessageTag[]
+
+  @@map("tags")
+}
+
+// メッセージタグ（多対多の中間テーブル）
+model MessageTag {
+  id        String   @id @default(cuid())
+  messageId String
+  tagId     String
+  userId    String   // タグ付けしたユーザー
+  createdAt DateTime @default(now())
+
+  // リレーション
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  tag       Tag      @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, tagId, userId])
+  @@map("message_tags")
+}
+
+// メッセージリアクション
+model MessageReaction {
+  id        String   @id @default(cuid())
+  emoji     String
+  messageId String
+  userId    String
+  createdAt DateTime @default(now())
+
+  // リレーション
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@map("message_reactions")
+}
+
+// 学習統計（将来の拡張用）
+model LearningStats {
+  id              String @id @default(cuid())
+  userId          String @unique
+  totalMessages   Int    @default(0)
+  codeSnippets    Int    @default(0)
+  questionsAsked  Int    @default(0)
+  questionsAnswered Int  @default(0)
+  lastActiveAt    DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("learning_stats")
+}
