@@ -8,32 +8,110 @@ import { Badge } from "@/components/ui/Badge";
 export default function Home() {
   const [selectedChannel, setSelectedChannel] = useState("general");
   const [messageInput, setMessageInput] = useState("");
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      user: "田中太郎",
-      content: "ReactのuseEffectについて質問があります。",
-      time: "10:30",
-      level: "beginner",
-    },
-    {
-      id: 2,
-      user: "佐藤花子",
-      content:
-        "useEffectは副作用を扱うためのフックですね。具体的にはどの部分でお困りですか？",
-      time: "10:32",
-      level: "intermediate",
-    },
-    {
-      id: 3,
-      user: "AI Assistant",
-      content:
-        "useEffectの使い方について説明しますね。\\n\\n```javascript\\nuseEffect(() => {\\n  // 副作用の処理\\n}, [依存配列]);\\n```\\n\\n依存配列に応じて実行タイミングが変わります。",
-      time: "10:33",
-      level: "advanced",
-    },
-  ]);
+
+  // チャンネルごとのメッセージデータ
+  const [channelMessages, setChannelMessages] = useState({
+    general: [
+      {
+        id: 1,
+        user: "田中太郎",
+        content: "おはようございます！今日もよろしくお願いします。",
+        time: "09:00",
+        level: "beginner",
+      },
+      {
+        id: 2,
+        user: "佐藤花子",
+        content: "おはようございます！今日も頑張りましょう。",
+        time: "09:05",
+        level: "intermediate",
+      },
+    ],
+    questions: [
+      {
+        id: 1,
+        user: "田中太郎",
+        content: "ReactのuseEffectについて質問があります。",
+        time: "10:30",
+        level: "beginner",
+      },
+      {
+        id: 2,
+        user: "佐藤花子",
+        content:
+          "useEffectは副作用を扱うためのフックですね。具体的にはどの部分でお困りですか？",
+        time: "10:32",
+        level: "intermediate",
+      },
+      {
+        id: 3,
+        user: "AI Assistant",
+        content:
+          "useEffectの使い方について説明しますね。\\n\\n```javascript\\nuseEffect(() => {\\n  // 副作用の処理\\n}, [依存配列]);\\n```\\n\\n依存配列に応じて実行タイミングが変わります。",
+        time: "10:33",
+        level: "advanced",
+      },
+    ],
+    javascript: [
+      {
+        id: 1,
+        user: "山田太郎",
+        content: "非同期処理のasync/awaitの使い方について教えてください。",
+        time: "11:00",
+        level: "beginner",
+      },
+      {
+        id: 2,
+        user: "鈴木花子",
+        content: "async/awaitはPromiseをより読みやすく書くための構文ですね。",
+        time: "11:05",
+        level: "intermediate",
+      },
+    ],
+    react: [
+      {
+        id: 1,
+        user: "高橋太郎",
+        content: "Reactのhooksの使い分けについて質問があります。",
+        time: "14:00",
+        level: "intermediate",
+      },
+    ],
+    nextjs: [
+      {
+        id: 1,
+        user: "伊藤花子",
+        content: "Next.js 13のApp Routerについて教えてください。",
+        time: "15:00",
+        level: "advanced",
+      },
+      {
+        id: 2,
+        user: "AI Assistant",
+        content:
+          "App Routerはfile-system based routingを使用した新しいルーティングシステムです。",
+        time: "15:02",
+        level: "advanced",
+      },
+    ],
+  });
+
   const [isLoading, setIsLoading] = useState(false);
+
+  // 現在のチャンネルのメッセージを取得
+  const messages =
+    channelMessages[selectedChannel as keyof typeof channelMessages] || [];
+
+  // チャンネルのメッセージを更新する関数
+  const updateChannelMessages = (
+    channelId: string,
+    newMessages: typeof messages
+  ) => {
+    setChannelMessages((prev) => ({
+      ...prev,
+      [channelId]: newMessages,
+    }));
+  };
 
   // チャンネルデータ
   const channels = [
@@ -59,7 +137,7 @@ export default function Home() {
       level: "intermediate",
     };
 
-    setMessages([...messages, newMessage]);
+    updateChannelMessages(selectedChannel, [...messages, newMessage]);
     setMessageInput("");
   };
 
@@ -82,7 +160,7 @@ export default function Home() {
     };
 
     const newMessages = [...messages, userMessage];
-    setMessages(newMessages);
+    updateChannelMessages(selectedChannel, newMessages);
     setMessageInput("");
 
     try {
@@ -114,7 +192,7 @@ export default function Home() {
           }),
           level: "advanced",
         };
-        setMessages([...newMessages, aiMessage]);
+        updateChannelMessages(selectedChannel, [...newMessages, aiMessage]);
       } else {
         // AI が利用できない場合のフォールバック
         const fallbackMessage = {
@@ -128,7 +206,10 @@ export default function Home() {
           }),
           level: "advanced",
         };
-        setMessages([...newMessages, fallbackMessage]);
+        updateChannelMessages(selectedChannel, [
+          ...newMessages,
+          fallbackMessage,
+        ]);
       }
     } catch (error) {
       console.error("AI Chat Error:", error);
@@ -142,7 +223,7 @@ export default function Home() {
         }),
         level: "advanced",
       };
-      setMessages([...newMessages, errorMessage]);
+      updateChannelMessages(selectedChannel, [...newMessages, errorMessage]);
     } finally {
       setIsLoading(false);
     }
